@@ -1,3 +1,7 @@
+function initials(name) {
+  return (name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+}
+
 export default function AccountPicker({ accounts, selectedId, onSelect }) {
   return (
     <div className="account-grid">
@@ -9,14 +13,19 @@ export default function AccountPicker({ accounts, selectedId, onSelect }) {
           onClick={() => onSelect(a)}
           aria-pressed={a.id === selectedId}
         >
-          <strong>{a.name}</strong>
-          <small>{a.industry}</small>
-          <div className="meta-row">
+          <span className="account-top">
+            <span className="avatar" aria-hidden="true">{initials(a.name)}</span>
+            <span>
+              <strong>{a.name}</strong>
+              <small>{a.industry}</small>
+            </span>
+          </span>
+          <span className="meta-row">
             {a.dealSize && <span>{a.dealSize}</span>}
             {a.stage && <span>{a.stage}</span>}
-          </div>
+          </span>
           {a.stakeholders?.length > 0 && (
-            <small style={{ marginTop: 8 }}>
+            <small className="account-people">
               Key people: {a.stakeholders.map((s) => s.name).join(', ')}
             </small>
           )}

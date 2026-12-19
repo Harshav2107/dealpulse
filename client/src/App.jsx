@@ -363,6 +363,7 @@ export default function App() {
 
       <main className="wrap">
         <div className="hero">
+          <span className="hero-eyebrow">⚡ Hindsight Memory Hackathon · Deal Intelligence Agent</span>
           <h2>Walk into every call ready — and get smarter after every call.</h2>
           <p>
             Pick a deal, see the buyer&apos;s pushback, and get a call brief, a reply, and a follow-up email in seconds.
@@ -657,6 +658,50 @@ export default function App() {
             <details className="tech">
               <summary>View Memory Details (technical — IDs &amp; raw records)</summary>
               <pre>{JSON.stringify({ account: account?.name, bank_id: account?.bank_id || 'dealpulse-' + account?.id, mode: health?.hindsight || 'demo', count: memories.length, memories }, null, 2)}</pre>
+            </details>
+
+            <details className="tech">
+              <summary>🏛️ System Design — how DealPulse fits together (for the technical judges)</summary>
+              <div className="arch-wrap">
+                <svg className="arch-svg" viewBox="0 0 720 248" role="img" aria-label="Architecture: browser to Render static frontend to Express API, backed by Hindsight Cloud memory and the Groq LLM, with mock fallback">
+                  <defs>
+                    <marker id="archArrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                      <path d="M0,0 L7,3 L0,6 Z" fill="#64748b" />
+                    </marker>
+                  </defs>
+                  <rect x="344" y="10" width="362" height="222" rx="16" fill="none" stroke="#94a3b8" strokeDasharray="5 4" />
+                  <text x="358" y="27" fontSize="10" fontWeight="700" fill="#64748b" letterSpacing="1.5">LIVE SERVICES — MOCK FALLBACK IF KEYS MISSING</text>
+                  <rect x="16" y="36" width="150" height="64" rx="12" fill="#ffffff" stroke="#c7cdf5" />
+                  <text x="91" y="62" textAnchor="middle" fontSize="13" fontWeight="700" fill="#141b33">Rep browser</text>
+                  <text x="91" y="82" textAnchor="middle" fontSize="10.5" fill="#5b657d">React + Vite UI (this page)</text>
+                  <rect x="196" y="36" width="140" height="64" rx="12" fill="#ffffff" stroke="#c7cdf5" />
+                  <text x="266" y="62" textAnchor="middle" fontSize="13" fontWeight="700" fill="#141b33">Render Static</text>
+                  <text x="266" y="82" textAnchor="middle" fontSize="10.5" fill="#5b657d">dealpulse-web…onrender.com</text>
+                  <rect x="356" y="36" width="150" height="64" rx="12" fill="#ffffff" stroke="#4f46e5" />
+                  <text x="431" y="62" textAnchor="middle" fontSize="13" fontWeight="700" fill="#141b33">Express API</text>
+                  <text x="431" y="82" textAnchor="middle" fontSize="10.5" fill="#5b657d">/api/prep · roleplay · simulate</text>
+                  <rect x="536" y="36" width="168" height="64" rx="12" fill="#ffffff" stroke="#f59e0b" />
+                  <text x="620" y="62" textAnchor="middle" fontSize="13" fontWeight="700" fill="#141b33">Groq LLM</text>
+                  <text x="620" y="82" textAnchor="middle" fontSize="10.5" fill="#5b657d">gpt-oss-120b · JSON out</text>
+                  <rect x="410" y="150" width="220" height="64" rx="12" fill="#eef2ff" stroke="#4f46e5" />
+                  <text x="520" y="174" textAnchor="middle" fontSize="13" fontWeight="700" fill="#141b33">Hindsight Cloud</text>
+                  <text x="520" y="192" textAnchor="middle" fontSize="10.5" fill="#5b657d">retain · recall · reflect</text>
+                  <text x="520" y="206" textAnchor="middle" fontSize="10.5" fill="#5b657d">bank_id scoped per account</text>
+                  <line x1="166" y1="68" x2="194" y2="68" stroke="#64748b" strokeWidth="1.8" markerEnd="url(#archArrow)" />
+                  <line x1="336" y1="68" x2="354" y2="68" stroke="#64748b" strokeWidth="1.8" markerEnd="url(#archArrow)" />
+                  <text x="346" y="58" textAnchor="middle" fontSize="9.5" fill="#64748b">/api</text>
+                  <line x1="506" y1="68" x2="534" y2="68" stroke="#64748b" strokeWidth="1.8" markerEnd="url(#archArrow)" />
+                  <text x="521" y="58" textAnchor="middle" fontSize="9.5" fill="#64748b">chat</text>
+                  <line x1="431" y1="100" x2="431" y2="148" stroke="#4f46e5" strokeWidth="1.8" markerEnd="url(#archArrow)" />
+                  <text x="439" y="128" fontSize="10.5" fontWeight="700" fill="#4f46e5">retain · recall · reflect</text>
+                </svg>
+                <ul className="arch-list">
+                  <li><strong>Stateless API tier.</strong> Express holds no durable state — account memory lives in Hindsight Cloud banks (<code>bank_id</code> per account), so restarts and free-tier sleep never lose learning.</li>
+                  <li><strong>Graceful degradation.</strong> Every live call (Hindsight retain/recall/reflect, Groq chat) has timeouts, retries, response validation, and a same-shape mock fallback; the header badge ({modeBadge.text}) shows the truth.</li>
+                  <li><strong>Static frontend, env-wired.</strong> Vite SPA on a CDN calls the API via build-time <code>VITE_API_BASE</code>; CORS-open API, all keys server-side only.</li>
+                  <li><strong>Scales horizontally.</strong> Add stateless API replicas behind Render; Hindsight banks isolate tenants, so new accounts onboard by minting a new <code>bank_id</code>.</li>
+                </ul>
+              </div>
             </details>
           </section>
         </div>
