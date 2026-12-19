@@ -1,9 +1,12 @@
-# Render Blueprint — backend (free web service)
-# User action: render.com → New → Blueprint → connect this repo → set the 4 env vars below.
+# Render Blueprint — DealPulse: backend (web service) + frontend (static site)
+# User action: push this repo to GitHub → render.com → New → Blueprint → connect repo
+# → paste the 2 secret keys when prompted. Both services deploy automatically.
 services:
+  # ---- Backend API (Express) ----
   - type: web
     name: dealpulse-server
     runtime: node
+    plan: free
     rootDir: server
     buildCommand: npm install
     startCommand: node index.js
@@ -20,3 +23,23 @@ services:
         value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
         value: openai/gpt-oss-120b
+
+  # ---- Frontend (Vite static build) ----
+  - type: static
+    name: dealpulse-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # Baked in at build time: the backend's public URL (auto-filled from the web service above).
+      # Fallback if auto-fill fails: set manually to https://dealpulse-server.onrender.com and redeploy the static site.
+      - key: VITE_API_BASE
+        fromService:
+          type: web
+          name: dealpulse-server
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
