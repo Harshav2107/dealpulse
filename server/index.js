@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { ACCOUNTS, OBJECTION_CHIPS, SIMULATED_CALLS } from './src/seed.js';
 import { retain, recall, reflect, listMemories, resetBank, clearAllBanks, hindsightMode } from './src/hindsight.js';
-import { generatePrep, llmMode } from './src/llm.js';
+import { generatePrep, generateRoleplayOpener, generateRoleplayTurn, llmMode } from './src/llm.js';
 
 const app = express();
 app.use(cors());
@@ -120,6 +120,56 @@ app.post('/api/save-reply', async (req, res) => {
 
 // "Simulate 5 Past Calls" — fast-forwards the learning curve for a live demo:
 // retains 5 realistic past-call outcomes for the account, then reflects over them.
+// ---- Role-play simulator: AI buyer persona (from reflect) + coaching ----
+app.post('/api/roleplay/start', async (req, res) => {
+  try {
+    const { accountId } = req.body || {};
+    const account = accountById(accountId || ACCOUNTS[0].id);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+    const reflected = await reflect(
+      account.bank_id,
+      `Describe the main buyer at ${account.name}: their role, negotiation style, top concerns, and what approaches persuade them. Be specific and concise.`,
+      { context: `Role-play practice for a call with ${account.name}` },
+    );
+    const { opener, mode } = await generateRoleplayOpener({ account, persona: reflected.text });
+    res.json({ ok: true, persona: reflected.text, opener, mode, account: publicAccount(account) });
+  } catch (err) {
+    console.error('[roleplay/start]', err);
+    res.status(500).json({ error: 'Could not start role-play.' });
+  }
+});
+
+app.post('/api/roleplay/turn', async (req, res) => {
+  try {
+    const { accountId, persona, history } = req.body || {};
+    const account = accountById(accountId || ACCOUNTS[0].id);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+    if (!Array.isArray(history) || history.length === 0) return res.status(400).json({ error: 'history is required' });
+    const result = await generateRoleplayTurn({ account, persona: persona || '', history });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[roleplay/turn]', err);
+    res.status(500).json({ error: 'Role-play turn failed.' });
+  }
+});
+
+app.post('/api/roleplay/save-lesson', async (req, res) => {
+  try {
+    const { accountId, lesson, stars } = req.body || {};
+    const account = accountById(accountId);
+    if (!account || !lesson) return res.status(400).json({ error: 'accountId and lesson are required' });
+    const saved = await retain(account.bank_id, `Role-play coaching lesson: ${String(lesson).slice(0, 400)} (practice score ${stars ?? '?'}/5)`, {
+      context: 'Role-play practice debrief — coaching lesson retained',
+      metadata: { type: 'roleplay-lesson', outcome: Number(stars) >= 4 ? 'win' : 'partial', account: account.name },
+    });
+    const reflected = await reflect(account.bank_id, `What is the coaching insight for selling to ${account.name} from recent practice and calls?`);
+    res.json({ ok: true, mode: saved.mode, reflection: reflected.text, count: listMemories(account.bank_id).length });
+  } catch (err) {
+    console.error('[roleplay/save-lesson]', err);
+    res.status(500).json({ error: 'Could not save lesson.' });
+  }
+});
+
 app.post('/api/simulate', async (req, res) => {
   try {
     const { accountId } = req.body || {};

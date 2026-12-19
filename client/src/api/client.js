@@ -18,5 +18,8 @@ export const api = {
   outcome: (body) => req('/api/outcome', { method: 'POST', body: JSON.stringify(body) }),
   saveReply: (body) => req('/api/save-reply', { method: 'POST', body: JSON.stringify(body) }),
   simulate: (accountId) => req('/api/simulate', { method: 'POST', body: JSON.stringify({ accountId }) }),
+  roleplayStart: (accountId) => req('/api/roleplay/start', { method: 'POST', body: JSON.stringify({ accountId }) }),
+  roleplayTurn: (body) => req('/api/roleplay/turn', { method: 'POST', body: JSON.stringify(body) }),
+  roleplaySaveLesson: (body) => req('/api/roleplay/save-lesson', { method: 'POST', body: JSON.stringify(body) }),
   resetDemo: () => req('/api/reset-demo', { method: 'POST' }),
 };

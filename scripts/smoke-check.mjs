@@ -122,6 +122,29 @@ if (DO_SIMULATE) {
   }
 }
 
+// 6b) Role-play simulator: persona start + one scored turn
+try {
+  const start = await postJson('/api/roleplay/start', { accountId: firstAccountId });
+  const turnOk = start.status === 200 && Boolean(start.data.opener);
+  let turnDetail = 'start failed';
+  if (turnOk) {
+    const turn = await postJson('/api/roleplay/turn', {
+      accountId: firstAccountId,
+      persona: start.data.persona || '',
+      history: [
+        { role: 'assistant', content: start.data.opener },
+        { role: 'user', content: 'Let\'s start with a 90-day pilot tied to measurable savings, with a clear exit clause.' },
+      ],
+    });
+    turnDetail = `stars=${turn.data.stars} buyerReply=${turn.data.buyerReply ? 'present' : 'missing'}`;
+    check('POST /api/roleplay/start + turn', turn.status === 200 && Boolean(turn.data.buyerReply) && turn.data.stars >= 1 && turn.data.stars <= 5, turnDetail);
+  } else {
+    check('POST /api/roleplay/start + turn', false, turnDetail);
+  }
+} catch (err) {
+  check('POST /api/roleplay/start + turn', false, err.message);
+}
+
 // 7) Optional: frontend serves the DealPulse app
 if (FRONTEND) {
   try {

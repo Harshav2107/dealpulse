@@ -124,3 +124,135 @@ export async function generatePrep(input) {
   }
   return mockPrep(input);
 }
+
+// ---------- Role-play simulator (AI buyer + coach scoring) ----------
+
+function parseJsonLoose(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const match = (text || '').match(/\{[\s\S]*\}/);
+    return match ? JSON.parse(match[0]) : {};
+  }
+}
+
+async function liveJson(messages) {
+  try {
+    const completion = await client.chat.completions.create({
+      model,
+      temperature: 0.5,
+      response_format: { type: 'json_object' },
+      messages,
+    });
+    return parseJsonLoose(completion.choices?.[0]?.message?.content || '{}');
+  } catch (err) {
+    console.warn('[llm] JSON mode rejected, retrying plain:', err.message);
+    const completion = await client.chat.completions.create({ model, temperature: 0.5, messages });
+    return parseJsonLoose(completion.choices?.[0]?.message?.content || '{}');
+  }
+}
+
+function mockOpener({ account }) {
+  const topObjection = (account.objections?.[0] || 'convince me this is worth changing').replace(/[.\s]+$/, '');
+  return `Thanks for making time. I'll be honest upfront: ${topObjection.charAt(0).toLowerCase()}${topObjection.slice(1)}. Convince me this is different from the last vendor we tried.`;
+}
+
+// Heuristic coach scoring for demo mode: rewards replies that sound like the
+// winning patterns DealPulse retains (personal, numbers-first, small pilot, exit).
+function heuristicScore(text, account) {
+  const t = String(text || '');
+  const first = account.stakeholders?.[0]?.name?.split(' ')[0] || '';
+  const checks = [
+    { ok: t.length >= 120, good: 'Substantive reply — not a one-liner.', improve: 'Go deeper: bring a concrete number or example.' },
+    { ok: first && t.toLowerCase().includes(first.toLowerCase()), good: `Personalized — addressed ${first} directly.`, improve: `Address ${first || 'your buyer'} by name and role.` },
+    { ok: /pilot|trial|90-day|90 day|start small/i.test(t), good: 'Offered a low-risk way to start.', improve: 'Offer a small pilot instead of asking for a big commitment.' },
+    { ok: /\d|%|savings|overtime|empty mile|roi|save/i.test(t), good: 'Numbers-first — credible with operators.', improve: 'Lead with a number (theirs, ideally) before features.' },
+    { ok: /exit|milestone|no lock|short-term|quarterly|dates/i.test(t), good: 'De-risked the decision with an exit/milestones.', improve: 'Name the exit clause and dated milestones explicitly.' },
+  ];
+  const hits = checks.filter((c) => c.ok);
+  const stars = Math.max(1, Math.min(5, 1 + hits.length));
+  const missed = checks.find((c) => !c.ok);
+  return {
+    stars,
+    good: hits[0]?.good || 'Polite and engaged — now add specifics.',
+    improve: missed?.improve || 'Strong reply — tighten the close with one clear next step.',
+  };
+}
+
+const MOCK_BUYER_FOLLOWUPS = [
+  'That\'s a reasonable start, but procurement will ask why this isn\'t the cheaper option. What am I actually paying for?',
+  'Maybe. But my team has heard pitches like this before and rollout still took forever. How is this different?',
+  'Okay, you\'ve answered a lot. What would the first 90 days actually look like — concretely?',
+];
+const MOCK_BUYER_CLOSING =
+  'Alright — send me the one-page version with dates and what success looks like. If the pilot hits those numbers, we\'ll talk expansion.';
+
+function mockRoleplayTurn({ account, history }) {
+  const userMsgs = (history || []).filter((m) => m.role === 'user');
+  const lastRepText = userMsgs[userMsgs.length - 1]?.content || '';
+  const score = heuristicScore(lastRepText, account);
+  const round = Math.max(0, userMsgs.length - 1);
+  const buyerReply = userMsgs.length >= 3 ? MOCK_BUYER_CLOSING : MOCK_BUYER_FOLLOWUPS[Math.min(round, MOCK_BUYER_FOLLOWUPS.length - 1)];
+  return { mode: 'demo', buyerReply, ...score };
+}
+
+async function liveRoleplayTurn({ account, persona, history }) {
+  const me = account.stakeholders?.[0] || { name: 'the buyer', role: 'decision-maker' };
+  const parsed = await liveJson([
+    {
+      role: 'system',
+      content:
+        `You role-play ${me.name} (${me.role}) at ${account.name} in a sales practice session. Persona from memory: ${persona || 'a cautious B2B buyer'}\n` +
+        'Stay in character as the buyer: respond to the rep\'s last message with ONE new concern, 2-4 sentences, first person, realistic.\n' +
+        'Also coach: score the rep\'s LAST reply 1-5 stars (5 = personalized, numbers-first, low-risk next step). ' +
+        'Winning patterns to reward: naming the buyer, concrete numbers, a small pilot, clear exit/milestones.\n' +
+        'Return JSON only: {"buyerReply":"...","stars":3,"good":"one short praise","improve":"one short fix, actionable"}',
+    },
+    ...(history || []),
+  ]);
+  const buyerReply = (parsed.buyerReply || '').trim();
+  if (!buyerReply) throw new Error('Role-play response failed validation: empty buyerReply');
+  const stars = Math.max(1, Math.min(5, Math.round(Number(parsed.stars) || 3)));
+  return {
+    mode: 'live',
+    buyerReply,
+    stars,
+    good: (parsed.good || '').trim() || 'Engaged reply.',
+    improve: (parsed.improve || '').trim() || 'Add a number and a concrete next step.',
+  };
+}
+
+export async function generateRoleplayOpener({ account, persona }) {
+  if (llmMode === 'live') {
+    try {
+      const me = account.stakeholders?.[0] || { name: 'the buyer', role: 'decision-maker' };
+      const parsed = await liveJson([
+        {
+          role: 'system',
+          content:
+            `Write a 2-3 sentence opening line, first person, as ${me.name} (${me.role}) at ${account.name} starting a sales call. ` +
+            `Persona from memory: ${persona || 'cautious buyer'}. Open by raising their top concern: "${account.objections?.[0] || ''}". Skeptical but fair. Return JSON only: {"opener":"..."}`,
+        },
+      ]);
+      const opener = (parsed.opener || '').trim();
+      if (!opener) throw new Error('Opener failed validation: empty opener');
+      return { mode: 'live', opener };
+    } catch (err) {
+      console.warn('[llm] role-play opener failed, using demo opener:', err.message);
+      return { mode: 'demo-fallback', opener: mockOpener({ account }) };
+    }
+  }
+  return { mode: 'demo', opener: mockOpener({ account }) };
+}
+
+export async function generateRoleplayTurn(input) {
+  if (llmMode === 'live') {
+    try {
+      return await liveRoleplayTurn(input);
+    } catch (err) {
+      console.warn('[llm] role-play turn failed, using demo turn:', err.message);
+      return { ...mockRoleplayTurn(input), mode: 'demo-fallback' };
+    }
+  }
+  return mockRoleplayTurn(input);
+}

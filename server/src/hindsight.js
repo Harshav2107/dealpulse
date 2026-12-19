@@ -50,11 +50,13 @@ function bankPath(bankId, suffix = '') {
 export async function retain(bankId, content, { context = 'DealPulse call note', metadata = {} } = {}) {
   const text = String(content).trim();
   if (!text) return { mode: hindsightMode, items: [] };
+  // Hindsight metadata values must be strings (booleans/numbers cause HTTP 422) — coerce defensively.
+  const cleanMeta = Object.fromEntries(Object.entries(metadata || {}).map(([k, v]) => [k, String(v)]));
 
   if (hindsightMode === 'live') {
     try {
       const data = await liveFetch(bankPath(bankId, '/memories'), {
-        items: [{ content: text, context, metadata, document_id: `dealpulse-${uuidv4()}` }],
+        items: [{ content: text, context, metadata: cleanMeta, document_id: `dealpulse-${uuidv4()}` }],
         async: false,
       });
       return { mode: 'live', items: data.items || [{ content: text }], raw: data };
@@ -63,7 +65,7 @@ export async function retain(bankId, content, { context = 'DealPulse call note',
     }
   }
 
-  const item = { id: `mem_${uuidv4().slice(0, 8)}`, text, context, metadata, created_at: new Date().toISOString() };
+  const item = { id: `mem_${uuidv4().slice(0, 8)}`, text, context, metadata: cleanMeta, created_at: new Date().toISOString() };
   mockList(bankId).push(item);
   return { mode: 'demo', items: [item] };
 }

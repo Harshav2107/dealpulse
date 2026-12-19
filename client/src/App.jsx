@@ -11,6 +11,32 @@ import LearningCurve from './components/LearningCurve.jsx';
 import { classifyObjection } from './utils/objectionType.js';
 import { buildStagedReply, REPLAY_STAGES } from './utils/replay.js';
 
+function MiniCopy({ text }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn-ghost"
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(text); } catch { /* clipboard may be blocked */ }
+        setDone(true);
+        setTimeout(() => setDone(false), 1600);
+      }}
+    >
+      {done ? '✓ Copied!' : 'Copy reply'}
+    </button>
+  );
+}
+
+function firstOf(a) {
+  return a?.stakeholders?.[0]?.name?.split(' ')[0] || 'the buyer';
+}
+
+function starsText(n) {
+  const v = Math.max(1, Math.min(5, Math.round(Number(n) || 0)));
+  return '★'.repeat(v) + '☆'.repeat(5 - v);
+}
+
 export default function App() {
   const [accounts, setAccounts] = useState(FALLBACK_ACCOUNTS);
   const [chips, setChips] = useState(FALLBACK_CHIPS);
@@ -36,6 +62,10 @@ export default function App() {
   const [replayData, setReplayData] = useState({ generic: '', full: '', key: '' });
   const [replayLoading, setReplayLoading] = useState(false);
   const [replayError, setReplayError] = useState('');
+  const [compareResults, setCompareResults] = useState({});
+  const [compareObjection, setCompareObjection] = useState('');
+  const [comparing, setComparing] = useState(false);
+  const [rp, setRp] = useState({ started: false, account: null, persona: '', messages: [], input: '', busy: false, finished: false, saved: false, error: '' });
 
   const loadMemories = useCallback(async (id) => {
     setMemLoading(true);
@@ -168,6 +198,87 @@ export default function App() {
     }
   }
 
+  async function handleCompare() {
+    const objectionText = objection.trim() || account.objections?.[0] || '';
+    setComparing(true);
+    setCompareObjection(objectionText);
+    setCompareResults(Object.fromEntries(accounts.map((a) => [a.id, { status: 'loading' }])));
+    const settled = await Promise.allSettled(
+      accounts.map((a) => api.prep({ accountId: a.id, objection: objectionText, useMemory: true })),
+    );
+    setCompareResults(
+      Object.fromEntries(
+        accounts.map((a, i) => {
+          const r = settled[i];
+          return r.status === 'fulfilled'
+            ? [a.id, { status: 'done', data: r.value }]
+            : [a.id, { status: 'error', error: r.reason?.message || 'Failed to generate' }];
+        }),
+      ),
+    );
+    setComparing(false);
+  }
+
+  async function handleRpStart() {
+    setRp((p) => ({ ...p, busy: true, error: '' }));
+    try {
+      const start = await api.roleplayStart(account.id);
+      setRp({
+        started: true,
+        account: { id: account.id, name: account.name, first: firstOf(account) },
+        persona: start.persona || '',
+        messages: [{ role: 'buyer', text: start.opener }],
+        input: '',
+        busy: false,
+        finished: false,
+        saved: false,
+        error: '',
+      });
+    } catch (err) {
+      setRp((p) => ({ ...p, busy: false, error: err.message || 'Could not start role-play.' }));
+    }
+  }
+
+  async function handleRpSend(e) {
+    e.preventDefault();
+    const text = rp.input.trim();
+    if (!text || rp.busy || rp.finished || !rp.account) return;
+    const next = [...rp.messages, { role: 'rep', text }];
+    setRp((p) => ({ ...p, messages: next, input: '', busy: true, error: '' }));
+    try {
+      const history = next.map((m) => ({ role: m.role === 'buyer' ? 'assistant' : 'user', content: m.text }));
+      const turn = await api.roleplayTurn({ accountId: rp.account.id, persona: rp.persona, history });
+      const score = { stars: turn.stars, good: turn.good, improve: turn.improve };
+      const withScore = next.map((m, i) => (i === next.length - 1 ? { ...m, score } : m));
+      const scores = [...withScore.filter((m) => m.score).map((m) => m.score.stars)];
+      const finished = scores.length >= 3;
+      setRp((p) => ({
+        ...p,
+        messages: [...withScore, { role: 'buyer', text: turn.buyerReply }],
+        busy: false,
+        finished,
+      }));
+      if (finished && !rp.saved) {
+        const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+        try {
+          const savedRes = await api.roleplaySaveLesson({
+            accountId: rp.account.id,
+            lesson: `Practice vs ${rp.account.name} buyer: average ${avg}/5. Keep improving: ${turn.improve}`,
+            stars: avg,
+          });
+          setRp((p) => ({ ...p, saved: true }));
+          if (savedRes.reflection) setReflection(savedRes.reflection);
+          setSaveNotice({ type: 'ok', text: `🎭 Role-play complete — coaching lesson saved to memory for ${rp.account.name} (avg ${avg}/5). Future preps will coach with this.` });
+          loadMemories(rp.account.id);
+        } catch {
+          setRp((p) => ({ ...p, error: 'Practice finished, but the lesson could not be saved (server offline?).' }));
+        }
+      }
+    } catch (err) {
+      setRp((p) => ({ ...p, busy: false, error: err.message || 'Role-play turn failed.' }));
+    }
+  }
+
   async function handleReset() {
     setResetting(true);
     try {
@@ -216,6 +327,8 @@ export default function App() {
     replayLoaded && !replayStale
       ? buildStagedReply({ level: replayLevel, genericReply: replayData.generic, fullReply: replayData.full, account })
       : '';
+  const rpScores = rp.messages.filter((m) => m.score).map((m) => m.score.stars);
+  const rpAvg = rpScores.length ? Math.round(rpScores.reduce((a, b) => a + b, 0) / rpScores.length) : null;
 
   return (
     <div>
@@ -397,6 +510,104 @@ export default function App() {
                   Levels 0 and 5 are real generated replies (Before vs After Memory). Middle levels layer in each lesson
                   so you can feel the learning curve — try <strong>Simulate 5 Past Calls</strong> in Step 3 first for richer memory.
                 </p>
+              </>
+            )}
+          </section>
+
+          {/* SAME OBJECTION × 4 BUYERS COMPARE */}
+          <section className="card" aria-labelledby="compare-title">
+            <div className="step-head">
+              <div className="step-num" aria-hidden="true">🥊</div>
+              <div>
+                <h3 id="compare-title">Same objection × 4 buyers</h3>
+                <p>One pushback, four separate memories, four different replies — proof personalization is per-account, not a template.</p>
+              </div>
+            </div>
+            <button type="button" className="btn-primary" style={{ marginTop: 0 }} onClick={handleCompare} disabled={comparing}>
+              {comparing ? 'Asking all 4 buyers… (about 15 seconds)' : '🥊 Compare Across 4 Buyers'}
+            </button>
+            {compareObjection && (
+              <p className="compare-note">Objection compared: “{compareObjection}” — press Compare again after changing Step 1.</p>
+            )}
+            {Object.keys(compareResults).length > 0 && (
+              <div className="compare-grid">
+                {accounts.map((a) => {
+                  const r = compareResults[a.id];
+                  return (
+                    <div key={a.id} className="prep-box">
+                      <h4>🏢 {a.name}</h4>
+                      {!r && <p className="empty">Waiting — press Compare above.</p>}
+                      {r?.status === 'loading' && <p>🤔 Thinking like {firstOf(a)}… recalling {a.name} memories.</p>}
+                      {r?.status === 'error' && <p style={{ color: '#991b1b' }}>Couldn&apos;t generate: {r.error}</p>}
+                      {r?.status === 'done' && (
+                        <>
+                          <small className="compare-meta">{a.industry} · 🧠 used {r.data.memoryUsed ?? 0} memor{r.data.memoryUsed === 1 ? 'y' : 'ies'}</small>
+                          <p style={{ marginTop: 8 }}>{r.data.reply}</p>
+                          <div className="prep-actions"><MiniCopy text={r.data.reply} /></div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* ROLE-PLAY SIMULATOR */}
+          <section className="card" aria-labelledby="roleplay-title">
+            <div className="step-head">
+              <div className="step-num" aria-hidden="true">🎭</div>
+              <div>
+                <h3 id="roleplay-title">Practice with the buyer — role-play</h3>
+                <p>Hindsight builds a buyer persona from memory, the AI plays them live, and your coach scores every reply. 3 rounds, then the lesson is saved to memory.</p>
+              </div>
+            </div>
+            {!rp.started && (
+              <button type="button" className="btn-primary" style={{ marginTop: 0 }} onClick={handleRpStart} disabled={rp.busy}>
+                {rp.busy ? 'Waking the buyer…' : `🎭 Start practice with ${firstOf(account)} (${account.name})`}
+              </button>
+            )}
+            {rp.error && <div className="notice err">{rp.error}</div>}
+            {rp.started && rp.account && (
+              <>
+                <p className="rp-head">
+                  Practicing with <strong>{rp.account.first}</strong> · {rp.account.name}
+                  {rp.finished ? ' · ✅ Finished' : ''}
+                  <button type="button" className="btn-ghost rp-restart" onClick={handleRpStart} disabled={rp.busy}>
+                    ↺ Restart with {firstOf(account)}
+                  </button>
+                </p>
+                <div className="chat-box" aria-live="polite">
+                  {rp.messages.map((m, i) => (
+                    <div key={i} className={`chatmsg-wrap ${m.role}`}>
+                      <div className={`chatmsg ${m.role}`}>{m.text}</div>
+                      {m.score && (
+                        <div className="chat-score">
+                          Coach {starsText(m.score.stars)} — ✓ {m.score.good} · → {m.score.improve}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {rp.busy && <div className="chatmsg buyer">…</div>}
+                </div>
+                {!rp.finished ? (
+                  <form className="rp-form" onSubmit={handleRpSend}>
+                    <input
+                      type="text"
+                      value={rp.input}
+                      onChange={(e) => setRp((p) => ({ ...p, input: e.target.value }))}
+                      placeholder={`Reply to ${rp.account.first}… e.g. Maya, let's pilot at Columbus for 90 days with an exit clause.`}
+                      disabled={rp.busy}
+                      aria-label="Your reply to the buyer"
+                    />
+                    <button type="submit" className="btn-win" disabled={rp.busy || !rp.input.trim()}>Send</button>
+                  </form>
+                ) : (
+                  <div className="notice ok">
+                    <strong>🏁 Debrief:</strong> average coach score {rpAvg}/5 across {rpScores.length} repl{rpScores.length === 1 ? 'y' : 'ies'}.
+                    {rp.saved ? ' Your coaching lesson is saved to memory 🧠 — future preps will use it.' : ' Saving lesson to memory…'}
+                  </div>
+                )}
               </>
             )}
           </section>

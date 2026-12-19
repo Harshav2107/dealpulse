@@ -85,6 +85,25 @@ input, textarea, select { font: inherit; }
 .replay-stages { display: grid; gap: 6px; margin-top: 14px; font-size: 13.5px; color: var(--muted); }
 .replay-stages .done { color: var(--win); font-weight: 600; }
 .replay-stages .active { color: var(--brand); font-weight: 700; }
+.compare-grid { display: grid; gap: 14px; margin-top: 16px; }
+@media (min-width: 820px) { .compare-grid { grid-template-columns: 1fr 1fr; } }
+.compare-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.compare-meta { color: var(--muted); font-size: 12.5px; }
+.rp-head { margin: 0 0 12px; font-size: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rp-restart { margin-left: auto; padding: 6px 12px; }
+.chat-box {
+  max-height: 400px; overflow-y: auto; display: grid; gap: 12px;
+  background: #fbfcff; border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+}
+.chatmsg-wrap { display: grid; justify-items: start; }
+.chatmsg-wrap.rep { justify-items: end; }
+.chatmsg { max-width: 82%; padding: 10px 14px; border-radius: 16px; font-size: 14px; white-space: pre-wrap; line-height: 1.5; }
+.chatmsg.buyer { background: #eef1f6; border-bottom-left-radius: 4px; justify-self: start; }
+.chatmsg.rep { background: var(--brand-soft); border-bottom-right-radius: 4px; justify-self: end; }
+.chat-score { font-size: 12px; color: var(--muted); margin-top: 4px; max-width: 82%; }
+.chatmsg-wrap.rep .chat-score { text-align: right; justify-self: end; }
+.rp-form { display: flex; gap: 8px; margin-top: 12px; }
+.rp-form input { flex: 1; }
 
 .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
 .hero { text-align: center; margin: 10px auto 28px; max-width: 680px; }

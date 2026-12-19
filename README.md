@@ -7,7 +7,7 @@ Built for the **Hindsight Memory Hackathon** (Vectorize). Judging alignment: Mem
 > 🌐 **Live demo:** https://dealpulse-web-tyh4.onrender.com · Backend health: https://dealpulse-server.onrender.com/api/health
 > The header badge always shows **🟢 LIVE MODE** (Hindsight + AI connected) or **🟡 DEMO MOCK MODE** (built-in fallback) — hover it for how to connect keys.
 
-**✨ Judge highlights:** **🎬 Time-Travel Replay** (drag a slider call 0→5 and watch the reply morph generic→personal as each lesson layers in), **"Why this reply?" receipts** (the exact Hindsight memories recalled, vs cold-start), **objection-type detector + playbook** (Price/Contract/Security/Competitor/Timing/Adoption, live as you type), **📈 learning-curve chart** (win-rate bars that grow with every logged/simulated call), **▶ Simulate 5 Past Calls** (10-second learning fast-forward), and the **Before 🧊 vs After 🧠 Memory** toggle.
+**✨ Judge highlights:** **🎬 Time-Travel Replay** (drag a slider call 0→5 and watch the reply morph generic→personal as each lesson layers in), **"Why this reply?" receipts** (the exact Hindsight memories recalled, vs cold-start), **objection-type detector + playbook** (Price/Contract/Security/Competitor/Timing/Adoption, live as you type), **📈 learning-curve chart** (win-rate bars that grow with every logged/simulated call), **▶ Simulate 5 Past Calls** (10-second learning fast-forward), **🥊 Same Objection × 4 Buyers** (one pushback answered personally by four account memories side-by-side), **🎭 AI Buyer Role-Play** (Hindsight-reflect persona spars live, coach scores each reply, lessons retained), and the **Before 🧊 vs After 🧠 Memory** toggle.
 
 ---
 
