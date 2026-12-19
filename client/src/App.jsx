@@ -7,6 +7,8 @@ import PrepCard from './components/PrepCard.jsx';
 import MemoryPanel from './components/MemoryPanel.jsx';
 import OutcomeLogger from './components/OutcomeLogger.jsx';
 import BeforeAfterToggle from './components/BeforeAfterToggle.jsx';
+import LearningCurve from './components/LearningCurve.jsx';
+import { classifyObjection } from './utils/objectionType.js';
 
 export default function App() {
   const [accounts, setAccounts] = useState(FALLBACK_ACCOUNTS);
@@ -28,6 +30,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [simulating, setSimulating] = useState(false);
+  const [sessionEvents, setSessionEvents] = useState([]); // outcomes logged/simulated this session (learning-curve chart)
 
   const loadMemories = useCallback(async (id) => {
     setMemLoading(true);
@@ -66,6 +69,7 @@ export default function App() {
     setEditedReply('');
     setSaveNotice(null);
     setReflection('');
+    setSessionEvents([]);
   }
 
   async function handleGenerate() {
@@ -113,6 +117,7 @@ export default function App() {
         text: `✓ Saved. DealPulse now remembers ${result.count} thing(s) about ${account.name}. Watch the reflection below update.`,
       });
       if (result.reflection) setReflection(result.reflection);
+      setSessionEvents((prev) => [...prev, { outcome }]);
       await loadMemories(account.id);
     } catch (err) {
       setSaveNotice({ type: 'err', text: err.message || 'Could not save. Is the server running?' });
@@ -131,6 +136,7 @@ export default function App() {
         text: `✓ Simulated ${result.simulated || 5} past calls for ${account.name} — DealPulse now remembers ${result.count} thing(s). Now generate prep with 🧠 After Memory and compare!`,
       });
       if (result.reflection) setReflection(result.reflection);
+      setSessionEvents((prev) => [...prev, { outcome: 'win' }, { outcome: 'partial' }, { outcome: 'win' }, { outcome: 'loss' }, { outcome: 'win' }]);
       await loadMemories(account.id);
     } catch (err) {
       setSaveNotice({ type: 'err', text: err.message || 'Simulation failed. Is the server running on port 4000?' });
@@ -146,6 +152,7 @@ export default function App() {
       setPrep(null);
       setEditedReply('');
       setReflection('');
+      setSessionEvents([]);
       setSaveNotice({ type: 'info', text: 'Demo reset — seeded account history restored. Try the Before vs After toggle again!' });
       await loadMemories(account.id);
     } catch {
@@ -178,6 +185,7 @@ export default function App() {
             cls: 'demo',
             tip: 'Demo mode uses built-in mock memory & replies (no keys needed). To go live: add HINDSIGHT_API_KEY + OPENAI_API_KEY to server/.env and restart the backend.',
           };
+  const detectedType = classifyObjection(objection);
 
   return (
     <div>
@@ -236,6 +244,11 @@ export default function App() {
               chips={chips}
               accountObjections={account?.objections}
             />
+            {detectedType && (
+              <p className="type-hint">
+                🎯 Detected: <strong>{detectedType.icon} {detectedType.label}</strong> — your playbook is waiting in Step 2
+              </p>
+            )}
             <BeforeAfterToggle useMemory={useMemory} onChange={setUseMemory} />
           </section>
 
@@ -259,14 +272,33 @@ export default function App() {
 
             {prepError && <div className="notice err">{prepError}</div>}
 
+            {detectedType && (
+              <div className="playbook" aria-label="Objection playbook">
+                <strong>{detectedType.icon} {detectedType.label} — coach&apos;s playbook</strong>
+                <ul>
+                  {detectedType.tips.map((tip) => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {prep ? (
               <>
                 <div className="notice info" style={{ marginBottom: 14 }}>
+                  <strong>Why this reply?</strong>{' '}
                   {prep.useMemory
-                    ? `🧠 Written with memory: used ${prep.memoryUsed ?? 0} saved thing(s) about ${account.name}.`
-                    : '🧊 Cold start: no saved history was used for this reply.'}
+                    ? `🧠 Written with memory: Hindsight recalled ${prep.memoryUsed ?? 0} saved thing(s) about ${account.name} (recall + reflect):`
+                    : '🧊 Cold start: no saved history was used for this reply (Before Memory). Flip to 🧠 After Memory to see recall in action.'}
                   {prep.mode === 'demo' && ' (Built-in demo replies — add OPENAI_API_KEY in server/.env for live AI.)'}
                   {prep.mode === 'demo-fallback' && ' (Live model unavailable — showing built-in demo reply.)'}
+                  {prep.useMemory && prep.memories?.length > 0 && (
+                    <ul className="evidence">
+                      {prep.memories.slice(0, 3).map((m, i) => (
+                        <li key={m.id || i}>{(m.text || '').length > 150 ? `${m.text.slice(0, 150)}…` : m.text}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 <div className="prep-grid">
                   <PrepCard title="Call brief — read in 10 seconds" icon="📋" text={prep.brief} wide />
@@ -329,6 +361,7 @@ export default function App() {
                 <p>Saved with Hindsight <strong>retain</strong> · pulled back with <strong>recall</strong> · reasoned over with <strong>reflect</strong>. Every account keeps its own separate memory.</p>
               </div>
             </div>
+            <LearningCurve memories={memories} sessionEvents={sessionEvents} />
             <MemoryPanel memories={memories} loading={memLoading} />
 
             <details className="tech">
