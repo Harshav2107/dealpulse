@@ -93,6 +93,17 @@ export default function App() {
       .catch(() => { /* fallback seed already shown */ });
   }, []);
 
+  const [activeSection, setActiveSection] = useState('step2-card');
+  useEffect(() => {
+    const ids = ['step2-card', 'replay-card', 'compare-card', 'roleplay-card', 'memory-card'];
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActiveSection(e.target.id); }),
+      { rootMargin: '-35% 0px -55% 0px' },
+    );
+    ids.forEach((id) => { const el = document.getElementById(id); if (el) observer.observe(el); });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (account?.id) loadMemories(account.id);
   }, [account?.id, loadMemories]);
@@ -340,6 +351,11 @@ export default function App() {
             <p>Deal Intelligence &amp; Objection Coach — powered by Hindsight memory</p>
           </div>
         </div>
+        <nav className="topnav" aria-label="Sections">
+          {[['step2-card', 'Prepare'], ['replay-card', '🎬 Replay'], ['compare-card', '🥊 Compare'], ['roleplay-card', '🎭 Role-Play'], ['memory-card', '🧠 Memory']].map(([id, label]) => (
+            <a key={id} href={`#${id}`} className={activeSection === id ? 'active' : ''}>{label}</a>
+          ))}
+        </nav>
         <div className="pills">
           <span className={`pill mode-badge ${modeBadge.cls}`} title={modeBadge.tip} aria-label={modeBadge.tip}>
             {modeBadge.text}
@@ -369,6 +385,18 @@ export default function App() {
             Pick a deal, see the buyer&apos;s pushback, and get a call brief, a reply, and a follow-up email in seconds.
             Save what happened and DealPulse remembers — next time, it&apos;s personal.
           </p>
+          <div className="stepper" aria-label="How it works">
+            <span className="stepper-item"><b>1</b> Pick a deal &amp; pushback</span>
+            <span className="stepper-arrow" aria-hidden="true">→</span>
+            <span className="stepper-item"><b>2</b> Get prep, reply &amp; follow-up</span>
+            <span className="stepper-arrow" aria-hidden="true">→</span>
+            <span className="stepper-item"><b>3</b> Learn from every call</span>
+          </div>
+          <div className="hero-stats">
+            <span>🏢 4 live B2B accounts</span>
+            <span>🧠 Per-account Hindsight memory banks</span>
+            <span>⚡ Groq-powered replies</span>
+          </div>
         </div>
 
         <div className="steps">
@@ -397,7 +425,7 @@ export default function App() {
           </section>
 
           {/* STEP 2 */}
-          <section className="card" aria-labelledby="step2">
+          <section className="card" id="step2-card" aria-labelledby="step2">
             <div className="step-head">
               <div className="step-num">2</div>
               <div>
@@ -467,7 +495,7 @@ export default function App() {
           </section>
 
           {/* TIME-TRAVEL REPLAY */}
-          <section className="card" aria-labelledby="replay-title">
+          <section className="card" id="replay-card" aria-labelledby="replay-title">
             <div className="step-head">
               <div className="step-num" aria-hidden="true">🎬</div>
               <div>
@@ -516,7 +544,7 @@ export default function App() {
           </section>
 
           {/* SAME OBJECTION × 4 BUYERS COMPARE */}
-          <section className="card" aria-labelledby="compare-title">
+          <section className="card" id="compare-card" aria-labelledby="compare-title">
             <div className="step-head">
               <div className="step-num" aria-hidden="true">🥊</div>
               <div>
@@ -555,7 +583,7 @@ export default function App() {
           </section>
 
           {/* ROLE-PLAY SIMULATOR */}
-          <section className="card" aria-labelledby="roleplay-title">
+          <section className="card" id="roleplay-card" aria-labelledby="roleplay-title">
             <div className="step-head">
               <div className="step-num" aria-hidden="true">🎭</div>
               <div>
@@ -644,7 +672,7 @@ export default function App() {
           </section>
 
           {/* MEMORY PANEL */}
-          <section className="card memory-panel" aria-labelledby="memory-title">
+          <section className="card memory-panel" id="memory-card" aria-labelledby="memory-title">
             <div className="step-head">
               <div className="step-num" style={{ background: 'var(--win)' }}>🧠</div>
               <div>
@@ -706,9 +734,42 @@ export default function App() {
           </section>
         </div>
 
-        <p className="footer-note">
-          DealPulse · Hindsight memory (retain → recall → reflect) · Demo-safe: add keys in <code>server/.env</code> when ready — the app runs either way.
-        </p>
+        <footer className="app-footer">
+          <div className="footer-grid">
+            <div>
+              <div className="brand">
+                <div className="logo" aria-hidden="true">⚡</div>
+                <div>
+                  <strong className="footer-name">DealPulse</strong>
+                  <p className="footer-tag">Deal Intelligence &amp; Objection Coach — powered by Hindsight memory (retain → recall → reflect).</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h4>Workspace</h4>
+              <ul>
+                <li><a href="#step2-card">Call prep &amp; replies</a></li>
+                <li><a href="#replay-card">🎬 Time-Travel Replay</a></li>
+                <li><a href="#compare-card">🥊 4-Buyer Compare</a></li>
+                <li><a href="#roleplay-card">🎭 Role-Play Simulator</a></li>
+                <li><a href="#memory-card">🧠 Memory &amp; learning curve</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Resources</h4>
+              <ul>
+                <li><a href="https://github.com/Harshav2107/dealpulse" target="_blank" rel="noreferrer">GitHub repository</a></li>
+                <li><a href="https://hindsight.vectorize.io/" target="_blank" rel="noreferrer">Hindsight memory</a></li>
+                <li><a href="https://groq.com" target="_blank" rel="noreferrer">Groq LLM</a></li>
+                <li><a href="https://dealpulse-server.onrender.com/api/health" target="_blank" rel="noreferrer">Backend health ↗</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <span>© 2026 DealPulse — built for the Hindsight Memory Hackathon.</span>
+            <span>Demo-safe: add keys in <code>server/.env</code> — the app runs either way.</span>
+          </div>
+        </footer>
       </main>
     </div>
   );
