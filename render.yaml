@@ -1,0 +1,22 @@
+# Render Blueprint — backend (free web service)
+# User action: render.com → New → Blueprint → connect this repo → set the 4 env vars below.
+services:
+  - type: web
+    name: dealpulse-server
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: HINDSIGHT_API_KEY
+        sync: false   # paste your hsk_... key in the Render dashboard (never in git)
+      - key: HINDSIGHT_API_BASE
+        value: https://api.hindsight.vectorize.io
+      - key: OPENAI_API_KEY
+        sync: false   # paste your Groq gsk_... key in the Render dashboard
+      - key: OPENAI_API_BASE
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
