@@ -25,7 +25,8 @@ services:
         value: openai/gpt-oss-120b
 
   # ---- Frontend (Vite static build) ----
-  - type: static
+  # Render Blueprint: static sites are `type: web` with `runtime: static`
+  - type: web
     name: dealpulse-web
     runtime: static
     rootDir: client
