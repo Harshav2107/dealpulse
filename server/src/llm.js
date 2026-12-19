@@ -96,6 +96,12 @@ async function livePrep({ account, objection, memories, useMemory, reflection })
     const match = rawText.match(/\{[\s\S]*\}/);
     parsed = match ? JSON.parse(match[0]) : {};
   }
+
+  // Response validation: never surface an incomplete generation — the caller's
+  // fallback (built-in demo generator) handles this thrown error gracefully.
+  if (!parsed.brief?.trim() || !parsed.reply?.trim() || !parsed.followUp?.trim()) {
+    throw new Error('LLM response failed validation: missing brief/reply/followUp');
+  }
   return {
     mode: 'live',
     brief: parsed.brief || '',

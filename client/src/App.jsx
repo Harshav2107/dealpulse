@@ -27,6 +27,7 @@ export default function App() {
   const [reflection, setReflection] = useState('');
   const [health, setHealth] = useState(null);
   const [resetting, setResetting] = useState(false);
+  const [simulating, setSimulating] = useState(false);
 
   const loadMemories = useCallback(async (id) => {
     setMemLoading(true);
@@ -120,6 +121,24 @@ export default function App() {
     }
   }
 
+  async function handleSimulate() {
+    setSimulating(true);
+    setSaveNotice(null);
+    try {
+      const result = await api.simulate(account.id);
+      setSaveNotice({
+        type: 'ok',
+        text: `✓ Simulated ${result.simulated || 5} past calls for ${account.name} — DealPulse now remembers ${result.count} thing(s). Now generate prep with 🧠 After Memory and compare!`,
+      });
+      if (result.reflection) setReflection(result.reflection);
+      await loadMemories(account.id);
+    } catch (err) {
+      setSaveNotice({ type: 'err', text: err.message || 'Simulation failed. Is the server running on port 4000?' });
+    } finally {
+      setSimulating(false);
+    }
+  }
+
   async function handleReset() {
     setResetting(true);
     try {
@@ -138,6 +157,27 @@ export default function App() {
 
   const hindsightLive = health?.hindsight === 'live';
   const llmLive = health?.llm === 'live';
+  const bothLive = Boolean(health) && hindsightLive && llmLive;
+  const anyLive = Boolean(health) && (hindsightLive || llmLive);
+  const modeBadge = !health
+    ? { text: 'Connecting…', cls: '', tip: 'Checking whether the backend is reachable…' }
+    : bothLive
+      ? {
+          text: '🟢 LIVE MODE — Hindsight + AI connected',
+          cls: 'live',
+          tip: `Live: memory via Hindsight Cloud · replies via ${health.models?.llm || 'LLM'}. Real APIs, real learning.`,
+        }
+      : anyLive
+        ? {
+            text: '🟠 PARTIAL LIVE — some keys connected',
+            cls: 'demo',
+            tip: 'Some services are live. To connect everything: check HINDSIGHT_API_KEY + OPENAI_API_KEY in server/.env, then restart the backend.',
+          }
+        : {
+            text: '🟡 DEMO MOCK MODE',
+            cls: 'demo',
+            tip: 'Demo mode uses built-in mock memory & replies (no keys needed). To go live: add HINDSIGHT_API_KEY + OPENAI_API_KEY to server/.env and restart the backend.',
+          };
 
   return (
     <div>
@@ -150,15 +190,23 @@ export default function App() {
           </div>
         </div>
         <div className="pills">
-          <span className={`pill ${health ? (hindsightLive ? 'live' : 'demo') : ''}`}>
-            {health ? (hindsightLive ? '🧠 Memory: Live (Hindsight)' : '🧠 Memory: Demo mode') : 'Connecting…'}
+          <span className={`pill mode-badge ${modeBadge.cls}`} title={modeBadge.tip} aria-label={modeBadge.tip}>
+            {modeBadge.text}
           </span>
-          <span className={`pill ${health ? (llmLive ? 'live' : 'demo') : ''}`}>
+          <span className={`pill ${health ? (hindsightLive ? 'live' : 'demo') : ''}`} title="Hindsight memory (retain · recall · reflect)">
+            {health ? (hindsightLive ? '🧠 Memory: Live (Hindsight)' : '🧠 Memory: Demo') : ''}
+          </span>
+          <span className={`pill ${health ? (llmLive ? 'live' : 'demo') : ''}`} title="AI replies (Groq / OpenAI-compatible)">
             {health ? (llmLive ? '✨ Replies: Live AI' : '✨ Replies: Built-in demo') : ''}
           </span>
           <button type="button" className="btn-ghost" onClick={handleReset} disabled={resetting}>
             {resetting ? 'Resetting…' : '↺ Reset Demo'}
           </button>
+          {health && !bothLive && (
+            <p className="mode-note">
+              🔑 To go live: add <code>HINDSIGHT_API_KEY</code> + <code>OPENAI_API_KEY</code> in <code>server/.env</code>, then restart the backend.
+            </p>
+          )}
         </div>
       </header>
 
@@ -252,6 +300,16 @@ export default function App() {
               </div>
             </div>
             <OutcomeLogger onLog={handleOutcome} saving={saving} />
+
+            <div className="simulate-box">
+              <p>
+                <strong>⏩ In a hurry?</strong> Fast-forward this account's learning curve — DealPulse instantly relives
+                5 past calls (wins, a partial, even a loss) so you can feel the difference in seconds.
+              </p>
+              <button type="button" className="btn-simulate" onClick={handleSimulate} disabled={simulating}>
+                {simulating ? 'Simulating 5 past calls — teaching DealPulse…' : '▶ Simulate 5 Past Calls'}
+              </button>
+            </div>
             {saveNotice && <div className={`notice ${saveNotice.type === 'err' ? 'err' : saveNotice.type}`}>{saveNotice.text}</div>}
 
             {reflection && (

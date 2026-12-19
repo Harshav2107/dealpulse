@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { ACCOUNTS, OBJECTION_CHIPS } from './src/seed.js';
+import { ACCOUNTS, OBJECTION_CHIPS, SIMULATED_CALLS } from './src/seed.js';
 import { retain, recall, reflect, listMemories, resetBank, clearAllBanks, hindsightMode } from './src/hindsight.js';
 import { generatePrep, llmMode } from './src/llm.js';
 
@@ -116,6 +116,32 @@ app.post('/api/save-reply', async (req, res) => {
     metadata: { type: 'win', outcome: 'win' },
   });
   res.json({ ok: true, mode: saved.mode, saved: saved.items, count: listMemories(account.bank_id).length });
+});
+
+// "Simulate 5 Past Calls" — fast-forwards the learning curve for a live demo:
+// retains 5 realistic past-call outcomes for the account, then reflects over them.
+app.post('/api/simulate', async (req, res) => {
+  try {
+    const { accountId } = req.body || {};
+    const account = accountById(accountId || ACCOUNTS[0].id);
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+    const first = account.stakeholders?.[0]?.name?.split(' ')[0] || 'The champion';
+    const saved = [];
+    for (const call of SIMULATED_CALLS) {
+      const note = call.note.replaceAll('{first}', first).replaceAll('{account}', account.name);
+      const label = call.outcome === 'win' ? 'WIN' : call.outcome === 'partial' ? 'PARTIAL WIN' : 'LOST / NEEDS WORK';
+      const result = await retain(account.bank_id, `${label} (simulated past call): ${note}`, {
+        context: 'Simulated past call — learning demonstration',
+        metadata: { type: 'simulation', outcome: call.outcome, simulated: true, account: account.name },
+      });
+      saved.push(result.items?.[0] || { content: note });
+    }
+    const reflected = await reflect(account.bank_id, `What has the rep learned about selling to ${account.name}? Which approaches work best with this buyer?`);
+    res.json({ ok: true, simulated: SIMULATED_CALLS.length, mode: hindsightMode, saved, reflection: reflected.text, count: listMemories(account.bank_id).length });
+  } catch (err) {
+    console.error('[simulate]', err);
+    res.status(500).json({ error: 'Could not simulate past calls.' });
+  }
 });
 
 // One-click demo reset.

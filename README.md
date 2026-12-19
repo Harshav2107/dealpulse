@@ -4,6 +4,9 @@
 
 Built for the **Hindsight Memory Hackathon** (Vectorize). Judging alignment: Memory 25% · Innovation 30% · Technical 20% · UX 15% · Impact 10%.
 
+> 🌐 **Live demo:** https://dealpulse-web-tyh4.onrender.com · Backend health: https://dealpulse-server.onrender.com/api/health
+> The header badge always shows **🟢 LIVE MODE** (Hindsight + AI connected) or **🟡 DEMO MOCK MODE** (built-in fallback) — hover it for how to connect keys.
+
 ---
 
 ## 🚀 Run it (from a fresh folder, ~2 minutes)
@@ -26,11 +29,19 @@ npm run dev
 #    Backend  → http://localhost:4000  (GET /api/health shows live/demo mode)
 ```
 
+**Smoke check (health + core endpoints, ~15s):**
+```bash
+npm run smoke                # local backend :4000
+npm run smoke:live           # public Render backend + frontend URLs
+node scripts/smoke-check.mjs --simulate   # also exercises "Simulate 5 Past Calls"
+```
+
 **First-launch demo script (30 seconds):**
 1. Leave **Northstar Logistics** selected → tap **Generate my prep** (After Memory on).
 2. Flip **Before vs After** to *Before Memory* → generate again → compare (generic vs personal).
 3. In Step 3, log: *"Maya accepted the 90-day pilot"* → the Memory panel grows and the Reflection updates.
-4. Click **↺ Reset Demo** to restore the seeded state for judges.
+4. Demo shortcut: click **▶ Simulate 5 Past Calls** (Step 3) → 5 past-call outcomes are retained instantly and the learning curve jumps — then regenerate prep to feel the difference.
+5. Click **↺ Reset Demo** to restore the seeded state for judges.
 
 ### Go live — Hindsight Cloud ($50 free for hackathon teams)
 1. Register at **https://ui.hindsight.vectorize.io**
@@ -87,6 +98,7 @@ dealpulse/
 │       ├── hindsight.js     retain/recall/reflect wrapper + mock store
 │       ├── llm.js           OpenAI-compatible/Groq generation + mock fallback
 │       └── seed.js          Northstar, Vanguard, Kestrel, Redwood (+ wins)
+├── scripts/smoke-check.mjs  health/core-endpoint smoke test (npm run smoke)
 ├── .env.example             setup + MEMHACK1218 promo instructions
 ├── README.md                you are here
 └── CONTENT_DRAFTS.md        article / social / 60s video starters

@@ -17,5 +17,6 @@ export const api = {
   prep: (body) => req('/api/prep', { method: 'POST', body: JSON.stringify(body) }),
   outcome: (body) => req('/api/outcome', { method: 'POST', body: JSON.stringify(body) }),
   saveReply: (body) => req('/api/save-reply', { method: 'POST', body: JSON.stringify(body) }),
+  simulate: (accountId) => req('/api/simulate', { method: 'POST', body: JSON.stringify({ accountId }) }),
   resetDemo: () => req('/api/reset-demo', { method: 'POST' }),
 };

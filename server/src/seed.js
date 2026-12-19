@@ -129,3 +129,28 @@ export const OBJECTION_CHIPS = [
   'Our team won\'t adopt a new tool',
   'Budget is frozen this quarter',
 ];
+
+// Five past calls used by POST /api/simulate ("Simulate 5 Past Calls" demo button).
+// {first} = first stakeholder's first name, {account} = account name — filled in at runtime.
+export const SIMULATED_CALLS = [
+  {
+    outcome: 'win',
+    note: '{first} accepted a 90-day pilot with a clear exit clause after the rep led with depot-level savings numbers instead of a feature list.',
+  },
+  {
+    outcome: 'partial',
+    note: 'Procurement pushed back on price and asked for quarterly terms; the rep switched to a savings share-out and the conversation reopened.',
+  },
+  {
+    outcome: 'win',
+    note: '{first} introduced the budget owner, and security accepted our SOC 2 / SSO documentation, moving {account} to commercial terms.',
+  },
+  {
+    outcome: 'loss',
+    note: 'A cheaper competitor quote won the round because the reply was too feature-led; rep logged to retry numbers-first with the champion.',
+  },
+  {
+    outcome: 'win',
+    note: 'After the pilot discussion, {first} requested a one-page business case for the CFO delegate with dated rollout milestones.',
+  },
+];

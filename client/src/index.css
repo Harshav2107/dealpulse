@@ -43,6 +43,20 @@ input, textarea, select { font: inherit; }
 }
 .pill.live { background: var(--win-soft); color: var(--win); border-color: #bfe9d6; }
 .pill.demo { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+.pill.mode-badge { font-size: 13px; padding: 8px 14px; cursor: help; }
+.mode-note { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+.mode-note code { background: #eef1f6; padding: 1px 5px; border-radius: 5px; font-size: 11.5px; }
+.simulate-box {
+  margin-top: 18px; background: #fbfcff; border: 1px dashed #c7cdf5; border-radius: 14px; padding: 14px 16px;
+}
+.simulate-box p { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+.simulate-box strong { color: var(--ink); }
+.btn-simulate {
+  width: 100%; border: 1.5px solid #c7cdf5; background: var(--brand-soft); color: var(--brand);
+  border-radius: 12px; padding: 12px 16px; font-weight: 700; font-size: 14px;
+}
+.btn-simulate:hover:not(:disabled) { background: #e0e7ff; }
+.btn-simulate:disabled { opacity: .65; cursor: wait; }
 
 .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
 .hero { text-align: center; margin: 10px auto 28px; max-width: 680px; }

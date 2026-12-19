@@ -5,7 +5,9 @@
   "scripts": {
     "install:all": "npm install && npm --prefix client install && npm --prefix server install",
     "dev": "concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
-    "build": "npm --prefix client run build"
+    "build": "npm --prefix client run build",
+    "smoke": "node scripts/smoke-check.mjs",
+    "smoke:live": "node scripts/smoke-check.mjs --base=https://dealpulse-server.onrender.com --frontend=https://dealpulse-web-tyh4.onrender.com"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
