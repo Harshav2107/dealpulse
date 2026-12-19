@@ -9,6 +9,7 @@ import OutcomeLogger from './components/OutcomeLogger.jsx';
 import BeforeAfterToggle from './components/BeforeAfterToggle.jsx';
 import LearningCurve from './components/LearningCurve.jsx';
 import { classifyObjection } from './utils/objectionType.js';
+import { buildStagedReply, REPLAY_STAGES } from './utils/replay.js';
 
 export default function App() {
   const [accounts, setAccounts] = useState(FALLBACK_ACCOUNTS);
@@ -31,6 +32,10 @@ export default function App() {
   const [resetting, setResetting] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [sessionEvents, setSessionEvents] = useState([]); // outcomes logged/simulated this session (learning-curve chart)
+  const [replayLevel, setReplayLevel] = useState(0);
+  const [replayData, setReplayData] = useState({ generic: '', full: '', key: '' });
+  const [replayLoading, setReplayLoading] = useState(false);
+  const [replayError, setReplayError] = useState('');
 
   const loadMemories = useCallback(async (id) => {
     setMemLoading(true);
@@ -145,6 +150,24 @@ export default function App() {
     }
   }
 
+  async function handleLoadReplay() {
+    setReplayLoading(true);
+    setReplayError('');
+    try {
+      const payload = { accountId: account.id, objection: objection.trim() || account.objections?.[0] || '' };
+      const [cold, hot] = await Promise.all([
+        api.prep({ ...payload, useMemory: false }),
+        api.prep({ ...payload, useMemory: true }),
+      ]);
+      setReplayData({ generic: cold.reply || '', full: hot.reply || cold.reply || '', key: `${payload.accountId}|${payload.objection}` });
+      setReplayLevel(0);
+    } catch (err) {
+      setReplayError(err.message || 'Could not load the replay. Is the server running on port 4000?');
+    } finally {
+      setReplayLoading(false);
+    }
+  }
+
   async function handleReset() {
     setResetting(true);
     try {
@@ -186,6 +209,13 @@ export default function App() {
             tip: 'Demo mode uses built-in mock memory & replies (no keys needed). To go live: add HINDSIGHT_API_KEY + OPENAI_API_KEY to server/.env and restart the backend.',
           };
   const detectedType = classifyObjection(objection);
+  const replayKeyNow = `${account?.id}|${objection.trim()}`;
+  const replayStale = Boolean(replayData.key) && replayData.key !== replayKeyNow;
+  const replayLoaded = Boolean(replayData.generic);
+  const replayText =
+    replayLoaded && !replayStale
+      ? buildStagedReply({ level: replayLevel, genericReply: replayData.generic, fullReply: replayData.full, account })
+      : '';
 
   return (
     <div>
@@ -319,6 +349,55 @@ export default function App() {
               </>
             ) : (
               !generating && <p className="empty" style={{ marginTop: 16 }}>Your call brief, reply, and follow-up will appear here.</p>
+            )}
+          </section>
+
+          {/* TIME-TRAVEL REPLAY */}
+          <section className="card" aria-labelledby="replay-title">
+            <div className="step-head">
+              <div className="step-num" aria-hidden="true">🎬</div>
+              <div>
+                <h3 id="replay-title">Time-Travel Replay — watch it learn</h3>
+                <p>Load the replay, then drag the slider from call 0 to call 5. The same reply gets smarter as each remembered lesson layers in.</p>
+              </div>
+            </div>
+            <button type="button" className="btn-primary" style={{ marginTop: 0 }} onClick={handleLoadReplay} disabled={replayLoading}>
+              {replayLoading ? 'Loading cold-start + full-memory replies…' : '🎬 Load Time-Travel Replay'}
+            </button>
+            {replayError && <div className="notice err">{replayError}</div>}
+            {replayStale && <div className="notice info">Account or pushback changed — click Load again to refresh the replay.</div>}
+            {replayLoaded && !replayStale && (
+              <>
+                <label className="field-label" htmlFor="replay-slider">
+                  Memory level: call {replayLevel} of 5 — {REPLAY_STAGES[replayLevel].title}
+                </label>
+                <input
+                  id="replay-slider"
+                  type="range"
+                  min="0"
+                  max="5"
+                  step="1"
+                  value={replayLevel}
+                  onChange={(e) => setReplayLevel(Number(e.target.value))}
+                  className="replay-slider"
+                />
+                <div className="replay-scale"><span>0 · Cold start</span><span>5 · Full memory</span></div>
+                <div className="prep-box" style={{ marginTop: 12 }}>
+                  <h4>💬 The reply at call {replayLevel}</h4>
+                  <p>{replayText}</p>
+                </div>
+                <div className="replay-stages">
+                  {REPLAY_STAGES.map((s, i) => (
+                    <div key={s.title} className={i < replayLevel ? 'done' : i === replayLevel ? 'active' : ''}>
+                      {i < replayLevel ? '✓' : i === replayLevel ? '▶' : '○'} <strong>{s.title}</strong> — {s.desc}
+                    </div>
+                  ))}
+                </div>
+                <p style={{ color: 'var(--muted)', fontSize: 13, margin: '12px 0 0' }}>
+                  Levels 0 and 5 are real generated replies (Before vs After Memory). Middle levels layer in each lesson
+                  so you can feel the learning curve — try <strong>Simulate 5 Past Calls</strong> in Step 3 first for richer memory.
+                </p>
+              </>
             )}
           </section>
 
